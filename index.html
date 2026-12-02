@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#074850">
+  <title>Werkbord · Alphaplan</title><meta name="description" content="Verken de werkagenda van Alphaplan. Zoom van een onderwerp via de vertakkingen naar de acties.">
+  <meta property="og:title" content="Alphaplan Werkbord"><meta property="og:description" content="Verken de werkagenda en volg de voortgang van de 40 acties."><meta property="og:type" content="website"><meta property="og:image" content="https://justusvd.github.io/alphaplan-werkbord/assets/werkbord-delen.png">
+  <link rel="icon" href="./assets/beeldmerk.png"><link rel="preload" as="font" href="./assets/open-sans-regular.woff2" type="font/woff2" crossorigin><link rel="stylesheet" href="./bord.css">
+</head>
+<body>
+  <header class="topbar">
+    <button class="icon-only toggle-side" id="sidebar-toggle" type="button" title="Onderwerpen tonen of verbergen" aria-label="Onderwerpen tonen of verbergen" aria-controls="sidebar" aria-expanded="true"><i data-icon="panel"></i></button>
+    <button class="brand" id="brand" type="button" title="Naar het overzicht"><img src="./assets/alphaplan.png" alt="Alphaplan"></button>
+    <span class="brand-rule"></span><span class="product-name">Werkbord</span>
+    <div class="top-spacer"></div>
+    <button id="open-search" class="search-trigger" type="button" aria-label="Zoeken op het bord"><i data-icon="search"></i><span>Zoek op het bord</span><kbd id="search-key">Ctrl K</kbd></button>
+    <button id="deel-knop" class="deel-knop" aria-label="Deellink kopiëren" title="Deellink kopiëren"><i data-icon="share"></i><span>Delen</span></button>
+    <div class="files-wrap" id="private-bestanden" hidden><button id="files-button" class="file-trigger" type="button" aria-expanded="false" aria-controls="files-menu"><i data-icon="folder"></i><span>Bestanden</span><i data-icon="down" class="tiny"></i></button>
+      <div id="files-menu" class="small-menu" hidden><a href="#" target="_blank" rel="noopener"><i data-icon="slides"></i>Presentatie openen</a><a href="#" target="_blank" rel="noopener"><i data-icon="sheet"></i>Excel-actielijst openen</a></div>
+    </div>
+    <button id="open-help" class="icon-only help-button" type="button" title="Bediening" aria-label="Bediening"><i data-icon="help"></i></button>
+  </header>
+  <div class="application">
+    <button id="side-veil" class="veil" hidden aria-label="Onderwerpen sluiten"></button>
+    <aside id="sidebar" class="sidebar" aria-label="Onderwerpen en startacties">
+      <div class="side-head"><span>Werkagenda</span><button id="mobile-side-close" class="icon-only" aria-label="Onderwerpen sluiten"><i data-icon="close"></i></button></div>
+      <button id="home-index" class="home-index selected" type="button"><i data-icon="map"></i>Hele werkkaart</button>
+      <h2 class="side-section">Onderwerpen</h2><nav id="topic-index" aria-label="Onderwerpen"></nav>
+      <div class="side-divider"></div><h2 class="side-section start-title">Eerste drie stappen</h2><div id="start-list"></div>
+      <div class="side-footer"><div class="progress-caption"><span>Totaal werkbord</span><strong id="global-percent"></strong></div><div class="progress-track"><div id="progress-bar"></div></div><div class="footer-meta"><span id="progress-count"></span><button data-progress="root" type="button">Bekijk voortgang</button></div></div>
+    </aside>
+    <main class="workspace" id="workspace">
+      <header class="board-heading"><div class="heading-text"><nav id="crumbs" aria-label="Pad op het werkbord"></nav><h1 id="view-title">Werkkaart</h1><p id="view-subtitle">6 onderwerpen, 14 vertakkingen en 40 acties</p></div>
+        <div class="heading-tools"><button class="progress-open" id="open-progress"><i data-icon="gauge"></i><span>Voortgang</span><b id="heading-percent"></b></button><div class="branches-wrap"><button class="action-btn" type="button" id="branches-button" aria-expanded="false" aria-controls="branches-menu"><i data-icon="branches"></i><span>Takken</span><i data-icon="down" class="tiny"></i></button>
+          <div class="small-menu" id="branches-menu" hidden><button type="button" id="expand-all"><i data-icon="expandtree"></i>Alles uitklappen</button><button type="button" id="collapse-all"><i data-icon="fold"></i>Alles inklappen</button><button type="button" id="restore"><i data-icon="reset"></i>Beginweergave</button></div>
+        </div><button id="full-button" class="icon-only outlined" aria-label="Volledig scherm" title="Volledig scherm"><i data-icon="full"></i></button></div>
+      </header>
+      <section id="stage" tabindex="0" aria-label="Interactieve werkkaart. Sleep om te verplaatsen, scroll om te zoomen en klik op een tak om deze te openen.">
+        <div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div>
+        <div id="tip" role="tooltip" hidden></div>
+        <div class="canvas-note" id="canvas-note"><i data-icon="mouse"></i><span>Sleep om te verplaatsen, scroll om te zoomen</span></div>
+        <div class="map-dock" aria-label="Zoombediening"><button id="zoom-minus" class="icon-only" aria-label="Uitzoomen" title="Uitzoomen (−)"><i data-icon="minus"></i></button><button id="zoom-value" class="zoom-value" aria-label="Zoom naar honderd procent" title="Werkelijke grootte">100%</button><button id="zoom-plus" class="icon-only" aria-label="Inzoomen" title="Inzoomen (+)"><i data-icon="plus"></i></button><span></span><button id="fit-button" class="icon-only" aria-label="Hele zichtbare kaart in beeld" title="Hele zichtbare kaart in beeld (F)"><i data-icon="fit"></i></button></div>
+        <div id="mini-wrap" class="mini-wrap"><button id="mini-hide" title="Minikaart verbergen" aria-label="Minikaart verbergen"><i data-icon="down"></i></button><svg id="mini" role="img" aria-label="Minikaart. Klik of sleep om het bord te verplaatsen" viewBox="0 0 160 84"></svg></div>
+        <button id="mini-show" class="icon-only outlined" hidden title="Minikaart tonen" aria-label="Minikaart tonen"><i data-icon="map"></i></button>
+      </section>
+      <aside class="detail" id="detail" aria-label="Actiedetails" hidden></aside>
+    </main>
+  </div>
+  <dialog id="progress-dialog" aria-labelledby="progress-title"><div class="dialog-head"><h2 id="progress-title">Voortgang</h2><button class="icon-only" data-close="progress-dialog" aria-label="Voortgang sluiten"><i data-icon="close"></i></button></div><div id="progress-body" class="progress-body"></div></dialog>
+  <dialog id="deel-dialog" aria-labelledby="deel-title"><div class="dialog-head"><h2 id="deel-title">Werkbord delen</h2><button class="icon-only" data-close="deel-dialog" aria-label="Delen sluiten"><i data-icon="close"></i></button></div><div class="share-body"><p id="deel-uitleg"></p><label for="deel-adres">Deellink</label><div class="share-field"><input readonly id="deel-adres"><button class="primary" id="kopieer">Kopieer</button></div><p role="status" id="kopie-melding"></p></div></dialog>
+  <dialog id="search-dialog" aria-labelledby="search-title"><div class="dialog-head"><h2 id="search-title">Zoek op het bord</h2><button class="icon-only" data-close="search-dialog" aria-label="Zoeken sluiten"><i data-icon="close"></i></button></div><div class="search-input"><i data-icon="search"></i><input id="search-input" type="search" aria-label="Zoek op onderwerp, actienummer of trekker" placeholder="Onderwerp, actienummer of trekker" autocomplete="off" spellcheck="false" aria-controls="search-results"></div><p id="search-caption" class="dialog-caption"></p><div id="search-results" class="search-results"></div></dialog>
+  <dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-head"><h2 id="help-title">Bediening</h2><button class="icon-only" data-close="help-dialog" aria-label="Bediening sluiten"><i data-icon="close"></i></button></div><div class="help-body">
+    <p>Wijs een onderwerp of actie aan voor een korte uitleg. Klik op een tak om in te zoomen. Klik op een actie voor de trekker en het resultaat.</p>
+    <div><span>Voortgang bekijken</span><span>Kies het onderdeel en klik op Voortgang</span></div><div><span>Kaart verplaatsen</span><span>Sleep de achtergrond</span></div><div><span>In- of uitzoomen</span><span>Muiswiel of knijp met twee vingers</span></div><div><span>Tak open- of dichtklappen</span><span>Plusteken of minteken op de tak</span></div><div><span>Hele zichtbare kaart</span><kbd>F</kbd></div><div><span>Zoeken</span><kbd>/</kbd></div><div><span>Paneel sluiten of een niveau terug</span><kbd>Esc</kbd></div></div></dialog>
+  <div id="live" class="sr-only" aria-live="polite"></div><script type="module" src="./bord.js"></script>
+</body></html>
