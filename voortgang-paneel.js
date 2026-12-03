@@ -17,6 +17,7 @@ export const isOwner=()=>owner;
 export const isReady=()=>ready&&online;
 export const sharedEditing=()=>board.sharedEditing;
 export const revision=()=>board.revision;
+export const currentBoard=()=>board;
 export const ownerHome=()=>new URL(meta('beheer-site')||endpoint.origin).href;
 function changed() {
   onChange();

@@ -4,7 +4,7 @@ import {icon} from './iconen.js';
 
 const $=q=>document.querySelector(q);
 const dialog=$('#point-dialog'), form=$('#point-form'),menu=$('#insert-menu');
-const fieldIds={title:'name',summary:'description',owner:'owner',phase:'phase',done:'done',basis:'basis'};
+const fieldIds={priority:'priority',title:'name',summary:'description',owner:'owner',phase:'phase',done:'done',basis:'basis'};
 const field=key=>document.getElementById('point-'+fieldIds[key]);
 const key=()=> 'p-'+crypto.randomUUID();
 const path=id=>ancestry(id).slice(1).map(k=>get(k).title).join(' › ')||'Werkkaart';

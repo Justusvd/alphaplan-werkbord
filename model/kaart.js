@@ -23,7 +23,7 @@ for(const [id,parent,title,summary] of agenda.branches)
 for(const [id,parent,title,status,phase,owner,dependencies,done,basis,source,url] of agenda.actions)
   seed(id,{parent,title,summary:done,status,phase,owner,dependencies,done,basis,source,url,icon:'task'});
 
-const baseFields={title:'',summary:'',owner:'',phase:'',done:'',basis:'',source:'',url:'',dependencies:[],status:'Open',version:0};
+const baseFields={priority:'',title:'',summary:'',owner:'',phase:'',done:'',basis:'',source:'',url:'',dependencies:[],status:'Open',version:0};
 const seedStructure=Object.freeze({});
 const graphCache=new WeakMap();
 export const isCustom=id=>typeof id==='string' && id.startsWith('p-');

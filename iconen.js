@@ -1,4 +1,6 @@
 const shapes={
+ priority:'<path d="M9 5h12M9 12h9M9 19h6"/><path d="m3 6 1-2v4m-1 4c0-2 3-2 3 0 0 1-3 2-3 4h3"/><circle cx="4.5" cy="19" r="1"/>',
+ pinfirst:'<path d="m9 3 8 0-1 6 3 3v2H6v-2l3-3zM12.5 14v7"/>',
  pencil:'<path d="m14 5 5 5M3 21l5-1 13-13a2 2 0 0 0-5-5L3 15z"/>',
  listplus:'<path d="M3 6h12M3 12h8M3 18h6m8-6v8m-4-4h8"/>',
  lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>',
