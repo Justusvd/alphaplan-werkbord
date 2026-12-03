@@ -12,25 +12,66 @@ const summaries={q:'Justus schat de EPA-auditlijst op 75% gereed. Rond de open o
 const branchIcons={map:'folder',excel:'sheet',form:'forms',data:'database',pilot:'pin',rap:'file',epw:'house',mjop:'calendar',cond:'inspect',sar:'search',audit:'checklist',fund:'foundation',vers:'leaf',off:'calc'};
 const moreDescriptions={excel:'De bezoeklijst en de MoreApp-registratie komen per woning bij elkaar. Een ontbrekende pdf blijft zichtbaar.',form:'Gebruik een bestaand sjabloon voor een nieuw formulier. De inspecteur probeert het concept op telefoon en iPad.',data:'Kies voor ieder veld een bron. AI helpt kolomnamen koppelen en een medewerker kijkt naar de twijfelgevallen.',pilot:'Dunavie is voorgesteld als proefproject. Volg één inzending tot in de woningmap en Excel, ook als de pdf later komt.',map:'Spreek af hoe de mappen in MoreApp en het projectdossier aansluiten. Geef de originele pdf een herkenbare naam.',sar:'Laat Sarina twee eigen bestanden vergelijken en een bronstuk terugvinden bij een projectnummer.'};
 export const rootId='root';
-export const groupIds=agenda.groups.map(g=>g[0]);
-export const firstSteps=agenda.start;
 export const statuses=agenda.statuses;
-export const nodes=new Map();
-function put(obj){nodes.set(obj.id,{children:[],...obj});if(obj.parent)nodes.get(obj.parent).children.push(obj.id);}
-put({id:rootId,type:'root',title:'Werkagenda',summary:'De werkprocessen van Alphaplan. Begin bij MoreApp of kies een van de andere vijf onderwerpen.',icon:'map'});
-for(const [id,title,summary] of agenda.groups){put({id,type:'group',title,summary:summaries[id]||summary,parent:rootId,g:id,icon:styles[id].icon});}
-for(const [id,g,title,summary] of agenda.branches){put({id,type:'branch',title,summary:moreDescriptions[id]||summary,parent:g,g,icon:branchIcons[id]});}
-for(const [id,b,title,status,phase,owner,dependencies,done,basis,source,url] of agenda.actions){put({id,type:'action',title,parent:b,g:nodes.get(b).g,summary:done,status,phase,owner,dependencies,done,basis,source,url,icon:'task'});}
+const seeds=new Map();
+const seed=(id,fields)=>seeds.set(id,{id,...fields,order:seeds.size});
+seed(rootId,{title:'Werkagenda',summary:'De werkprocessen van Alphaplan. Kies een onderwerp om de bijbehorende punten te bekijken.',icon:'map'});
+for(const [id,title,summary] of agenda.groups)
+  seed(id,{title,summary:summaries[id]||summary,parent:rootId,icon:styles[id].icon});
+for(const [id,parent,title,summary] of agenda.branches)
+  seed(id,{parent,title,summary:moreDescriptions[id]||summary,icon:branchIcons[id]});
+for(const [id,parent,title,status,phase,owner,dependencies,done,basis,source,url] of agenda.actions)
+  seed(id,{parent,title,summary:done,status,phase,owner,dependencies,done,basis,source,url,icon:'task'});
+
+const baseFields={title:'',summary:'',owner:'',phase:'',done:'',basis:'',source:'',url:'',dependencies:[],status:'Open',version:0};
+const seedStructure=Object.freeze({});
+const graphCache=new WeakMap();
+export const isCustom=id=>typeof id==='string' && id.startsWith('p-');
+export const codeOf=n=>isCustom(n.id)?'':n.id;
+export const named=n=>n.type==='action' && codeOf(n)?n.id+' · '+n.title:n.title;
+export function graphFor(structure=seedStructure) {
+  if(graphCache.has(structure))return graphCache.get(structure);
+  const items=new Map();
+  for(const id of new Set([...seeds.keys(),...Object.keys(structure)])){
+    const patch=structure[id]||{};
+    if(patch.deleted)continue;
+    items.set(id,{...baseFields,...seeds.get(id),...patch,id,children:[],leaves:[]});
+  }
+  for(const n of items.values())if(n.id!==rootId){
+    if(!items.has(n.parent))throw Error('Het bovenliggende punt bestaat niet meer.');
+    items.get(n.parent).children.push(n.id);
+  }
+  const visited=new Set();
+  function visit(id,depth,group){
+    if(visited.has(id)||depth>32)throw Error('Deze indeling vormt een lus of heeft te veel niveaus.');
+    const n=items.get(id);visited.add(id);
+    n.children.sort((a,b)=>items.get(a).order-items.get(b).order||a.localeCompare(b));
+    n.type=id===rootId?'root':depth===1?'group':n.children.length?'branch':'action';
+    n.g=depth===1?id:group;n.depth=depth;n.leaf=id!==rootId && !n.children.length;
+    n.icon=n.icon||(n.type==='group'?'branches':n.leaf?'task':'folder');
+    n.dependencies=n.dependencies.filter(dep=>items.has(dep)&&dep!==id);
+    n.leaves=n.leaf?[id]:n.children.flatMap(child=>visit(child,depth+1,n.g));
+    n.count=n.leaves.length;return n.leaves;
+  }
+  visit(rootId,0,null);
+  if(visited.size!==items.size)throw Error('Een punt kan niet onder zichzelf of zijn eigen subpunt staan.');
+  const result={nodes:items,groupIds:items.get(rootId).children,actionIds:items.get(rootId).leaves};
+  graphCache.set(structure,result);return result;
+}
+export let nodes,groupIds,actionIds,firstSteps;
+export function installStructure(structure) {
+  ({nodes,groupIds,actionIds}=graphFor(structure));
+  firstSteps=agenda.start.filter(id=>nodes.has(id));
+}
+installStructure();
 export const get=id=>nodes.get(id);
-export const styleOf=n=>styles[n.g]||{ink:'#154A4C',edge:'#638789',pale:'#F4F2E7',icon:'map'};
-export const actionIds=agenda.actions.map(a=>a[0]);
-export const canFold=n=>n.type==='branch'||n.type==='group';
+export const styleOf=n=>styles[n.g]||(n.type==='root'?{ink:'#154A4C',edge:'#638789',pale:'#F4F2E7',icon:'map'}:Object.values(styles)[Math.max(0,groupIds.indexOf(n.g))%6]);
+export const canFold=n=>n.id!==rootId && n.children.length>0;
 export const ancestry=id=>{const out=[];let n=get(id);while(n){out.unshift(n.id);n=get(n.parent);}return out;};
-export function actionsOf(id){const n=get(id);return n.type==='action'?[id]:n.children.flatMap(actionsOf);}
-for(const n of nodes.values())n.count=actionsOf(n.id).length;
-export const defaults=()=>new Set(['m']);
-const sideFor=g=>['f','v','o'].includes(g)?-1:1;
-const columns=[0,303,603,917];
+export const actionsOf=id=>get(id)?.leaves||[];
+export const defaults=()=>new Set(get('m')?['m']:[]);
+const sideFor=g=>['f','v','o'].includes(g)?-1:['m','a','q'].includes(g)?1:(groupIds.indexOf(g)%2===0?-1:1);
+const columnAt=depth=>depth<3?[0,303,603][depth]:917+(depth-3)*318;
 function nodeSize(n){switch(n.type){case 'root':return {w:222,h:163};case 'group':return {w:229,h:85};case 'branch':return {w:217,h:62};default:return {w:267,h:88};}}
 function visibleChildren(id,opened){return (id===rootId||opened.has(id))?get(id).children:[];}
 export function layout(opened,mobile=false){
@@ -43,7 +84,7 @@ export function layout(opened,mobile=false){
     const spans=new Map();
     function getSpan(id){if(spans.has(id))return spans.get(id);const n=get(id),kids=visibleChildren(id,opened),gap=n.type==='group'?15:12;const sum=kids.reduce((s,k)=>s+getSpan(k),0)+Math.max(kids.length-1,0)*gap;const span=Math.max(nodeSize(n).h,sum);spans.set(id,span);return span;}
     const root=get(rootId);points.set(root.id,{id:root.id,x:0,y:0,...nodeSize(root),side:0});
-    function place(id,depth,side,mid){const n=get(id);points.set(id,{id,x:side*columns[depth],y:mid,...nodeSize(n),side});edges.push({from:n.parent,to:id});const kids=visibleChildren(id,opened);const gap=n.type==='group'?15:12;const span=kids.reduce((s,k)=>s+getSpan(k),0)+Math.max(0,kids.length-1)*gap;let top=mid-span/2;for(const k of kids){const h=getSpan(k);place(k,depth+1,side,top+h/2);top+=h+gap;}}
+    function place(id,depth,side,mid){const n=get(id);points.set(id,{id,x:side*columnAt(depth),y:mid,...nodeSize(n),side});edges.push({from:n.parent,to:id});const kids=visibleChildren(id,opened);const gap=n.type==='group'?15:12;const span=kids.reduce((s,k)=>s+getSpan(k),0)+Math.max(0,kids.length-1)*gap;let top=mid-span/2;for(const k of kids){const h=getSpan(k);place(k,depth+1,side,top+h/2);top+=h+gap;}}
     for(const side of [-1,1]){const groups=groupIds.filter(g=>sideFor(g)===side);const gap=34;const sum=groups.reduce((s,g)=>s+getSpan(g),0)+(groups.length-1)*gap;let t=-sum/2;for(const id of groups){const h=getSpan(id);place(id,1,side,t+h/2);t+=h+gap;}}
   }
   return {points,edges,mobile,bounds:boundsOf([...points.values()])};

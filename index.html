@@ -1,9 +1,10 @@
 <!doctype html>
 <html lang="nl">
 <head>
+  <meta name="voortgang-api" content="https://alphaplan-werkbord.justusvandijke1234.chatgpt.site/api/voortgang"><meta name="beheer-site" content="https://alphaplan-werkbord.justusvandijke1234.chatgpt.site"><meta name="deel-site" content="https://justusvd.github.io/alphaplan-werkbord/">
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#074850">
   <title>Werkbord · Alphaplan</title><meta name="description" content="Verken de werkagenda van Alphaplan. Zoom van een onderwerp via de vertakkingen naar de acties.">
-  <meta property="og:title" content="Alphaplan Werkbord"><meta property="og:description" content="Verken de werkagenda en volg de voortgang van de 40 acties."><meta property="og:type" content="website"><meta property="og:image" content="https://justusvd.github.io/alphaplan-werkbord/assets/werkbord-delen.png">
+  <meta property="og:title" content="Alphaplan Werkbord"><meta property="og:description" content="Verken de werkagenda en volg de voortgang van de acties."><meta property="og:type" content="website"><meta property="og:image" content="https://justusvd.github.io/alphaplan-werkbord/assets/werkbord-delen.png">
   <link rel="icon" href="./assets/beeldmerk.png"><link rel="preload" as="font" href="./assets/open-sans-regular.woff2" type="font/woff2" crossorigin><link rel="stylesheet" href="./bord.css">
 </head>
 <body>
@@ -13,6 +14,7 @@
     <span class="brand-rule"></span><span class="product-name">Werkbord</span>
     <div class="top-spacer"></div>
     <button id="open-search" class="search-trigger" type="button" aria-label="Zoeken op het bord"><i data-icon="search"></i><span>Zoek op het bord</span><kbd id="search-key">Ctrl K</kbd></button>
+    <button id="edit-mode" type="button" class="mode-button" aria-pressed="false" disabled><i data-icon="pencil"></i><span>Bewerken</span></button>
     <button id="deel-knop" class="deel-knop" aria-label="Deellink kopiëren" title="Deellink kopiëren"><i data-icon="share"></i><span>Delen</span></button>
     <div class="files-wrap" id="private-bestanden" hidden><button id="files-button" class="file-trigger" type="button" aria-expanded="false" aria-controls="files-menu"><i data-icon="folder"></i><span>Bestanden</span><i data-icon="down" class="tiny"></i></button>
       <div id="files-menu" class="small-menu" hidden><a href="#" target="_blank" rel="noopener"><i data-icon="slides"></i>Presentatie openen</a><a href="#" target="_blank" rel="noopener"><i data-icon="sheet"></i>Excel-actielijst openen</a></div>
@@ -29,11 +31,17 @@
       <div class="side-footer"><div class="progress-caption"><span>Totaal werkbord</span><strong id="global-percent"></strong></div><div class="progress-track"><div id="progress-bar"></div></div><div class="footer-meta"><span id="progress-count"></span><button data-progress="root" type="button">Bekijk voortgang</button></div></div>
     </aside>
     <main class="workspace" id="workspace">
-      <header class="board-heading"><div class="heading-text"><nav id="crumbs" aria-label="Pad op het werkbord"></nav><h1 id="view-title">Werkkaart</h1><p id="view-subtitle">6 onderwerpen, 14 vertakkingen en 40 acties</p></div>
+      <header class="board-heading"><div class="heading-text"><nav id="crumbs" aria-label="Pad op het werkbord"></nav><h1 id="view-title">Werkkaart</h1><p id="view-subtitle">Onderwerpen, vertakkingen en acties</p></div>
         <div class="heading-tools"><button class="progress-open" id="open-progress"><i data-icon="gauge"></i><span>Voortgang</span><b id="heading-percent"></b></button><div class="branches-wrap"><button class="action-btn" type="button" id="branches-button" aria-expanded="false" aria-controls="branches-menu"><i data-icon="branches"></i><span>Takken</span><i data-icon="down" class="tiny"></i></button>
           <div class="small-menu" id="branches-menu" hidden><button type="button" id="expand-all"><i data-icon="expandtree"></i>Alles uitklappen</button><button type="button" id="collapse-all"><i data-icon="fold"></i>Alles inklappen</button><button type="button" id="restore"><i data-icon="reset"></i>Beginweergave</button></div>
         </div><button id="full-button" class="icon-only outlined" aria-label="Volledig scherm" title="Volledig scherm"><i data-icon="full"></i></button></div>
       </header>
+      <div id="edit-tools" class="edit-tools" hidden aria-label="Punten bewerken">
+        <button id="new-topic" class="add-topic" type="button"><i data-icon="plus"></i>Hoofdpunt</button>
+        <button id="new-child" type="button" hidden><i data-icon="branches"></i>Subpunt</button>
+        <button id="edit-selected" type="button" hidden><i data-icon="pencil"></i>Punt bewerken</button>
+        <span class="edit-tip">Klik op een plus op de kaart om daar verder te bouwen.</span>
+      </div>
       <section id="stage" tabindex="0" aria-label="Interactieve werkkaart. Sleep om te verplaatsen, scroll om te zoomen en klik op een tak om deze te openen.">
         <div id="world"><svg id="wires" aria-hidden="true"></svg><div id="nodes"></div></div>
         <div id="tip" role="tooltip" hidden></div>
@@ -45,11 +53,40 @@
       <aside class="detail" id="detail" aria-label="Actiedetails" hidden></aside>
     </main>
   </div>
+  <div id="insert-menu" class="insert-menu" popover="auto">
+    <strong id="insert-parent"></strong>
+    <button id="insert-child" type="button"><i data-icon="branches"></i><span>Subpunt toevoegen</span></button>
+    <button id="insert-next" type="button"><i data-icon="listplus"></i>Punt erna invoegen</button>
+    <button id="insert-edit" type="button"><i data-icon="pencil"></i>Punt bewerken</button>
+  </div>
+  <dialog id="point-dialog" aria-labelledby="point-title">
+    <form id="point-form">
+      <div class="dialog-head"><h2 id="point-title">Punt toevoegen</h2><button class="icon-only" type="button" data-close="point-dialog" aria-label="Puntvenster sluiten"><i data-icon="close"></i></button></div>
+      <div class="point-fields">
+        <p id="point-path" class="point-path"></p>
+        <label for="point-name">Naam</label><input id="point-name" required maxlength="150" autocomplete="off">
+        <label for="point-description">Korte toelichting</label><textarea id="point-description" maxlength="1400" rows="2" placeholder="Wat wil je met dit punt bereiken?"></textarea>
+        <details id="many-details"><summary>Meerdere subpunten toevoegen</summary><label for="point-many">Subpunten, één per regel</label><textarea rows="4" id="point-many" placeholder="Eerste subpunt&#10;Tweede subpunt"></textarea><p class="form-meta">Spring twee spaties in voor een extra niveau.</p></details>
+        <details id="point-extra"><summary>Actiedetails</summary>
+          <label for="point-owner">Trekker</label><input id="point-owner" maxlength="150">
+          <label for="point-phase">Volgorde of fase</label><input id="point-phase" maxlength="150">
+          <label for="point-done">Klaar wanneer</label><textarea id="point-done" rows="2" maxlength="1600"></textarea>
+          <label for="point-basis">Wat er al is</label><textarea id="point-basis" rows="2" maxlength="1600"></textarea>
+          <label for="point-deps">Afhankelijk van</label><select id="point-deps" multiple size="4"></select>
+        </details>
+        <details id="point-location"><summary>Plaats op de kaart</summary><label for="point-parent">Onder welk punt?</label><select id="point-parent"></select><label for="point-after">Positie</label><select id="point-after"></select></details>
+        <div id="delete-confirm" class="delete-confirm" hidden><p id="delete-text"></p><button id="delete-yes" type="button">Ja, verwijderen</button><button id="delete-no" type="button">Annuleren</button></div>
+        <p id="point-feedback" role="status" aria-live="polite"></p>
+      </div>
+      <div class="point-foot"><button id="delete-point" type="button" class="delete-point">Verwijderen</button><span></span><button type="button" class="quiet-action" data-close="point-dialog">Annuleren</button><button id="point-save" class="primary" type="submit">Toevoegen</button></div>
+    </form>
+  </dialog>
+  <div id="board-toast" class="board-toast" role="status" hidden></div>
   <dialog id="progress-dialog" aria-labelledby="progress-title"><div class="dialog-head"><h2 id="progress-title">Voortgang</h2><button class="icon-only" data-close="progress-dialog" aria-label="Voortgang sluiten"><i data-icon="close"></i></button></div><div id="progress-body" class="progress-body"></div></dialog>
-  <dialog id="deel-dialog" aria-labelledby="deel-title"><div class="dialog-head"><h2 id="deel-title">Werkbord delen</h2><button class="icon-only" data-close="deel-dialog" aria-label="Delen sluiten"><i data-icon="close"></i></button></div><div class="share-body"><p id="deel-uitleg"></p><label for="deel-adres">Deellink</label><div class="share-field"><input readonly id="deel-adres"><button class="primary" id="kopieer">Kopieer</button></div><p role="status" id="kopie-melding"></p></div></dialog>
+  <dialog id="deel-dialog" aria-labelledby="deel-title"><div class="dialog-head"><h2 id="deel-title">Werkbord delen</h2><button class="icon-only" data-close="deel-dialog" aria-label="Delen sluiten"><i data-icon="close"></i></button></div><div class="share-body"><p id="deel-uitleg"></p><label for="deel-adres">Deellink</label><div class="share-field"><input readonly id="deel-adres"><button class="primary" id="kopieer">Kopieer</button></div><p role="status" id="kopie-melding"></p><div id="share-rights" class="share-rights"><div><b>Bewerken via de link</b><p id="rights-caption"></p></div><button id="rights-toggle" type="button" role="switch" aria-label="Bewerken via de link" aria-checked="true" hidden><span></span></button></div><a id="owner-rights" class="beheer-link" hidden>Deelrechten beheren</a></div></dialog>
   <dialog id="search-dialog" aria-labelledby="search-title"><div class="dialog-head"><h2 id="search-title">Zoek op het bord</h2><button class="icon-only" data-close="search-dialog" aria-label="Zoeken sluiten"><i data-icon="close"></i></button></div><div class="search-input"><i data-icon="search"></i><input id="search-input" type="search" aria-label="Zoek op onderwerp, actienummer of trekker" placeholder="Onderwerp, actienummer of trekker" autocomplete="off" spellcheck="false" aria-controls="search-results"></div><p id="search-caption" class="dialog-caption"></p><div id="search-results" class="search-results"></div></dialog>
   <dialog id="help-dialog" aria-labelledby="help-title"><div class="dialog-head"><h2 id="help-title">Bediening</h2><button class="icon-only" data-close="help-dialog" aria-label="Bediening sluiten"><i data-icon="close"></i></button></div><div class="help-body">
     <p>Wijs een onderwerp of actie aan voor een korte uitleg. Klik op een tak om in te zoomen. Klik op een actie voor de trekker en het resultaat.</p>
-    <div><span>Voortgang bekijken</span><span>Kies het onderdeel en klik op Voortgang</span></div><div><span>Kaart verplaatsen</span><span>Sleep de achtergrond</span></div><div><span>In- of uitzoomen</span><span>Muiswiel of knijp met twee vingers</span></div><div><span>Tak open- of dichtklappen</span><span>Plusteken of minteken op de tak</span></div><div><span>Hele zichtbare kaart</span><kbd>F</kbd></div><div><span>Zoeken</span><kbd>/</kbd></div><div><span>Paneel sluiten of een niveau terug</span><kbd>Esc</kbd></div></div></dialog>
+    <div><span>Voortgang bekijken of bijwerken</span><span>Kies het onderdeel en klik op Voortgang</span></div><div><span>Kaart verplaatsen</span><span>Sleep de achtergrond</span></div><div><span>In- of uitzoomen</span><span>Muiswiel of knijp met twee vingers</span></div><div><span>Tak open- of dichtklappen</span><span>Plusteken of minteken op de tak</span></div><div><span>Hele zichtbare kaart</span><kbd>F</kbd></div><div><span>Zoeken</span><kbd>/</kbd></div><div><span>Paneel sluiten of een niveau terug</span><kbd>Esc</kbd></div></div></dialog>
   <div id="live" class="sr-only" aria-live="polite"></div><script type="module" src="./bord.js"></script>
 </body></html>

@@ -1,8 +1,9 @@
-import {nodes,get,styleOf,rootId,groupIds,actionIds,firstSteps,statuses,canFold,ancestry,defaults,layout,boundsOf,pathFor,search} from './model/kaart.js';
+import {mountEditor,insertAt} from './punten-editor.js';
+import {nodes,get,styleOf,named,codeOf,rootId,groupIds,actionIds,firstSteps,statuses,canFold,ancestry,defaults,layout,boundsOf,pathFor,search} from './model/kaart.js';
 import {icon,mountIcons} from './iconen.js';
 import {examples} from './voorbeelden.js';
 import {formatPercent, tone} from './model/voortgang.js';
-import {canEdit, statusFor, percentOf, percentMark, lineMeter, shareBase, connectionText, openProgress, mountProgress} from './voortgang-paneel.js';
+import {canEdit, isOwner, isReady, statusFor, percentOf, percentMark, lineMeter, shareBase, connectionText, openProgress, mountProgress} from './voortgang-paneel.js';
 
 mountIcons();
 const $=q=>document.querySelector(q);
@@ -23,7 +24,12 @@ actionIds.forEach(loadAction);
 function writeLocal(id,field,value){const d=modified.get(id);d[field]=value;try{localStorage.setItem(localKey(id,field),value);return true;}catch{return false;}}
 function announce(text){$('#live').textContent=text;}
 function pathLabels(id){return ancestry(id).slice(1).map(a=>get(a).title).join(' / ');}
-function introSteps(){const names=['Eén proefdossier kiezen','De bron per veld bepalen','Bestandsnaam en doelmap afspreken'];$('#start-list').innerHTML=firstSteps.map((id,i)=>`<button class="step-link" data-index="${id}" title="${escapeText(get(id).title)}"><span class="step-number">${i+1}</span><span>${names[i]}</span></button>`).join('');}
+function introSteps(){
+ const list=$('#start-list');
+ list.innerHTML=firstSteps.map((id,i)=>`<button class="step-link" data-index="${id}" title="${escapeText(get(id).title)}"><span class="step-number">${i+1}</span><span>${escapeText(get(id).title)}</span></button>`).join('');
+ $('.start-title').textContent=firstSteps.length===3?'Eerste drie stappen':'Eerste stappen';
+ $('.start-title').hidden=list.hidden=!firstSteps.length;
+}
 function index(){const parent=get(selected).g;
  $('#home-index').classList.toggle('selected',selected===rootId);$('#home-index').setAttribute('aria-current',selected===rootId?'page':'false');
  $('#topic-index').innerHTML=groupIds.map(id=>{const n=get(id),c=styleOf(n);return `<button class="topic-link ${parent===id?'selected':''}" data-index="${id}" aria-current="${parent===id?'location':'false'}"><span class="topic-icon" style="background:${c.pale};color:${c.ink}">${icon(n.icon)}</span><span class="topic-label">${displayTitle(n.title)}</span><span class="topic-count" title="${n.count} acties">${percentMark(id)}</span></button>`;}).join('');
@@ -32,24 +38,30 @@ function index(){const parent=get(selected).g;
  $('#progress-bar').style.width=total+'%';
  $('#progress-bar').parentElement.dataset.tone=tone(total);
  $('#progress-count').textContent=connectionText()||count+' van '+actionIds.length+' afgerond';
- $('#private-bestanden').hidden=!canEdit();
+ $('#private-bestanden').hidden=!isOwner();
 
 }
-function header(){const n=get(selected),here=n.type==='action'?get(n.parent):n;const ancestors=ancestry(here.id).slice(0,-1);$('#crumbs').innerHTML=ancestors.map(id=>`<button data-index="${id}">${escapeText(id===rootId?'Werkkaart':get(id).title)}</button>${icon('right')}`).join('');$('#view-title').textContent=here.id===rootId?'Werkkaart':here.title;$('#view-subtitle').textContent=here.id===rootId?'6 onderwerpen, 14 vertakkingen en 40 acties':here.summary;const value=percentOf(n.id);$('#heading-percent').textContent=formatPercent(value);$('#open-progress').dataset.tone=tone(value);$('#open-progress').setAttribute('aria-label','Voortgang '+n.title+', '+formatPercent(value));}
+function header(){const n=get(selected),here=n.type==='action'?get(n.parent):n;const ancestors=ancestry(here.id).slice(0,-1);$('#crumbs').innerHTML=ancestors.map(id=>`<button data-index="${id}">${escapeText(id===rootId?'Werkkaart':get(id).title)}</button>${icon('right')}`).join('');$('#view-title').textContent=here.id===rootId?'Werkkaart':here.title;$('#view-subtitle').textContent=here.id===rootId?groupIds.length+' onderwerpen, '+[...nodes.values()].filter(n=>n.type==='branch').length+' vertakkingen en '+actionIds.length+' acties':here.summary;const value=percentOf(n.id);$('#heading-percent').textContent=formatPercent(value);$('#open-progress').dataset.tone=tone(value);$('#open-progress').setAttribute('aria-label','Voortgang '+n.title+', '+formatPercent(value));}
 function hideTip(){clearTimeout(tipTimer);if(tipOwner){tipOwner.removeAttribute('aria-describedby');tipOwner=null;}tip.hidden=true;trace(null);}
 function trace(id){if(!diagram)return;const chain=new Set(id?ancestry(id):[]);wires.classList.toggle('has-trace',chain.size>1);for(const link of wires.children)link.classList.toggle('trace',chain.has(link.dataset.to));}
-function showTip(el,immediate=false){if(!el||el.closest('.map-dock,.mini-wrap')||stage.classList.contains('dragging'))return;hideTip();const id=el.closest('.node')?.dataset.id;if(!id)return;tipTimer=setTimeout(()=>{if(!el.isConnected||stage.classList.contains('dragging'))return;const n=get(id);const meta=n.type==='action'?n.owner+' · '+statusFor(id):n.type==='root'?'6 onderwerpen':n.count+' acties';tip.innerHTML=`<strong>${escapeText(n.type==='action'?n.id+' · '+n.title:n.title)}</strong><p>${escapeText(n.summary)}</p><small>${escapeText(meta)} · ${formatPercent(percentOf(id))} gereed</small>`;tip.hidden=false;const sr=stage.getBoundingClientRect(),ar=el.closest('.node').getBoundingClientRect(),width=tip.offsetWidth,height=tip.offsetHeight;let x=(ar.left+ar.right)/2-sr.left-width/2,y=ar.top-sr.top-height-9;if(y<7)y=ar.bottom-sr.top+9;x=mm(x,8,Math.max(8,stage.clientWidth-width-8));y=mm(y,8,Math.max(8,stage.clientHeight-height-7));tip.style.left=x+'px';tip.style.top=y+'px';tipOwner=el;el.setAttribute('aria-describedby','tip');trace(id);},immediate?0:190);}
+function showTip(el,immediate=false){if(!el||el.closest('.map-dock,.mini-wrap')||stage.classList.contains('dragging'))return;hideTip();const id=el.closest('.node')?.dataset.id;if(!id)return;tipTimer=setTimeout(()=>{if(!el.isConnected||stage.classList.contains('dragging'))return;const n=get(id);const meta=n.type==='action'?n.owner+' · '+statusFor(id):n.type==='root'?groupIds.length+' onderwerpen':n.count+' acties';tip.innerHTML=`<strong>${escapeText(named(n))}</strong><p>${escapeText(n.summary)}</p><small>${escapeText(meta)} · ${formatPercent(percentOf(id))} gereed</small>`;tip.hidden=false;const sr=stage.getBoundingClientRect(),ar=el.closest('.node').getBoundingClientRect(),width=tip.offsetWidth,height=tip.offsetHeight;let x=(ar.left+ar.right)/2-sr.left-width/2,y=ar.top-sr.top-height-9;if(y<7)y=ar.bottom-sr.top+9;x=mm(x,8,Math.max(8,stage.clientWidth-width-8));y=mm(y,8,Math.max(8,stage.clientHeight-height-7));tip.style.left=x+'px';tip.style.top=y+'px';tipOwner=el;el.setAttribute('aria-describedby','tip');trace(id);},immediate?0:190);}
 function paintNode(n,point){const el=document.createElement('div'),c=styleOf(n);el.className=`node ${n.type}-node${n.id==='m'?' main-group':''}${n.id===selected?' focused':''}`;el.dataset.id=n.id;el.style.cssText=`left:${point.x-point.w/2}px;top:${point.y-point.h/2}px;width:${point.w}px;height:${point.h}px;--node-edge:${c.edge};--node-bg:${c.pale};--node-ink:${c.ink}`;
- const main=document.createElement('button');main.type='button';main.className='node-main';main.dataset.open=n.id;main.setAttribute('aria-label',(n.type==='action'?n.id+' · ':'')+n.title+(canFold(n)?', inzoomen en vertakkingen bekijken':n.type==='action'?', details bekijken':', hele werkkaart'));
+ const main=document.createElement('button');main.type='button';main.className='node-main';main.dataset.open=n.id;main.setAttribute('aria-label',named(n)+(n.id===rootId?', hele werkkaart':canFold(n)?', inzoomen en vertakkingen bekijken':', details bekijken'));
  const value=percentOf(n.id);
  if(n.type==='root')main.innerHTML=`<img class="root-logo" src="./assets/alphaplan.png" alt="Alphaplan" draggable="false"><span class="node-title">Werkagenda</span><span class="root-total">Totaal ${percentMark(n.id)}</span>${lineMeter(value)}`;
- else if(n.type==='action'){const st=statusFor(n.id);el.dataset.status=st;main.innerHTML=`<span class="action-meta"><b>${escapeText(n.id)}</b><span class="action-stat">${escapeText(st)}</span>${percentMark(n.id)}</span><span class="node-title">${displayTitle(n.title)}</span>${lineMeter(value)}`;}
- else {const sub=n.id==='m'?'Prioriteit 1 · 18 acties':n.count+' acties';main.innerHTML=`<span class="node-icon">${icon(n.icon)}</span><span class="node-copy"><span class="node-title">${displayTitle(n.title)}</span><span class="node-sub">${escapeText(sub)} <span class="sub-sep">·</span> ${percentMark(n.id)}</span></span>${lineMeter(value)}`;}
+ else if(n.type==='action'){const st=statusFor(n.id);el.dataset.status=st;main.innerHTML=`<span class="action-meta"><b>${escapeText(codeOf(n)||'Actie')}</b><span class="action-stat">${escapeText(st)}</span>${percentMark(n.id)}</span><span class="node-title">${displayTitle(n.title)}</span>${lineMeter(value)}`;}
+ else {const sub=(n.id==='m'?'Prioriteit 1 · ':'')+n.count+(n.count===1?' actie':' acties');main.innerHTML=`<span class="node-icon">${icon(n.icon)}</span><span class="node-copy"><span class="node-title">${displayTitle(n.title)}</span><span class="node-sub">${escapeText(sub)} <span class="sub-sep">·</span> ${percentMark(n.id)}</span></span>${lineMeter(value)}`;}
  el.append(main);
- if(canFold(n)){const bt=document.createElement('button');bt.type='button';bt.className='fold-node';bt.dataset.fold=n.id;bt.setAttribute('aria-expanded',String(opened.has(n.id)));bt.setAttribute('aria-label',n.title+(opened.has(n.id)?' inklappen':' uitklappen'));bt.title=bt.getAttribute('aria-label');bt.innerHTML=icon(opened.has(n.id)?'minus':'plus');el.append(bt);}return el;
+ if(canFold(n)){const bt=document.createElement('button');bt.type='button';bt.className='fold-node';bt.dataset.fold=n.id;bt.setAttribute('aria-expanded',String(opened.has(n.id)));bt.setAttribute('aria-label',n.title+(opened.has(n.id)?' inklappen':' uitklappen'));bt.title=bt.getAttribute('aria-label');bt.innerHTML=icon(canEdit()?(opened.has(n.id)?'down':'right'):(opened.has(n.id)?'minus':'plus'));el.append(bt);}
+ if(canEdit()){
+   const add=document.createElement('button');add.type='button';add.className='node-add'+(point.side===-1?' on-left':'');
+   add.dataset.insert=n.id;add.innerHTML=icon('plus');add.title=n.id===rootId?'Hoofdpunt toevoegen':'Punt invoegen bij '+n.title;
+   add.setAttribute('aria-label',add.title);el.append(add);
+ }
+ return el;
 }
 function renderGraph(){hideTip();diagram=layout(opened,small.matches);const painted=document.createDocumentFragment(),paths=document.createDocumentFragment();for(const e of diagram.edges){const n=get(e.to),line=svg('path',{d:pathFor(diagram.points.get(e.from),diagram.points.get(e.to),diagram.mobile),stroke:styleOf(n).edge});line.dataset.to=n.id;if(n.type==='group')line.classList.add('spine');paths.append(line);}for(const [id,p] of diagram.points)painted.append(paintNode(get(id),p));wires.replaceChildren(paths);nodeLayer.replaceChildren(painted);drawMini();}
-function renderChrome(){header();index();}
+function renderChrome(){header();index();window.dispatchEvent(new Event('werkbord-selectie'));}
 function safeArea(){const w=stage.clientWidth,h=stage.clientHeight;let right=16,bottom=small.matches?58:64,top=small.matches?14:49;if(drawerId&&innerWidth>600){right=details.getBoundingClientRect().width+29;if(w-right<245)right=16;}else if(drawerId&&innerWidth<=600){const sr=stage.getBoundingClientRect(),dr=details.getBoundingClientRect();bottom=Math.max(bottom,sr.bottom-dr.top+10);if(h-bottom<70)bottom=Math.max(0,h-70);}return {l:small.matches?14:22,r:Math.max(small.matches?70:120,w-right),t:top,b:Math.max(top+45,h-bottom)};}
 function availableCenter(){const a=safeArea();return {x:(a.l+a.r)/2,y:(a.t+a.b)/2};}
 function toWorld(x,y){return {x:(x-camera.x)/camera.k,y:(y-camera.y)/camera.k};}
@@ -76,18 +88,18 @@ function exampleFor(branch) {
   const lines=example.rows.map(([heading,body])=>'<p><b>'+escapeText(heading)+'</b> '+escapeText(body)+'</p>').join('');
   return '<details class="action-example"><summary>Voorbeeld uit de presentatie</summary><h3>'+escapeText(example.label)+'</h3>'+lines+'</details>';
 }
-function detailFor(id){if(!id){details.hidden=true;details.replaceChildren();$('#workspace').classList.remove('detail-open');return;}const n=get(id),style=styleOf(n),local=modified.get(n.id);$('#workspace').classList.add('detail-open');details.hidden=false;details.style.setProperty('--sheet-tone',style.pale);
- const allowedSource=n.url&&(/^https:\/\//.test(n.url)||(canEdit()&&n.url.startsWith('./api/bron?')));
+function detailFor(id){if(!id){details.hidden=true;details.replaceChildren();$('#workspace').classList.remove('detail-open');return;}const n=get(id);if(!modified.has(id))loadAction(id);const style=styleOf(n),local=modified.get(n.id);$('#workspace').classList.add('detail-open');details.hidden=false;details.style.setProperty('--sheet-tone',style.pale);
+ const allowedSource=n.url&&(/^https:\/\//.test(n.url)||(isOwner()&&n.url.startsWith('./api/bron?')));
  const source=allowedSource?`<a class="source-link" href="${escapeText(n.url)}" rel="noopener noreferrer" target="_blank">${icon('external')}${escapeText(n.source||'Bron openen')}</a>`:'';
 
- details.innerHTML=`<div class="detail-top"><div>${icon(get(n.g).icon)}<span>${escapeText(get(n.g).title)}</span></div><button id="detail-close" class="icon-only" aria-label="Actiedetails sluiten" title="Sluiten (Esc)">${icon('close')}</button></div><div class="detail-body"><button class="detail-back" type="button" data-index="${n.parent}">${escapeText(get(n.parent).title)}</button><div class="action-code" style="margin-top:16px">${escapeText(n.id)}</div><h2 id="detail-title" tabindex="-1">${escapeText(n.title)}</h2><button class="detail-progress" id="detail-progress" data-progress="${n.id}"><span>Voortgang <b>${escapeText(statusFor(n.id))}</b></span>${percentMark(n.id)}${lineMeter(percentOf(n.id))}</button><div class="facts"><div><b>Voorgestelde trekker</b><span>${escapeText(n.owner)}</span></div><div><b>Volgorde</b><span>${escapeText(n.phase)}</span></div></div><h3>Klaar wanneer</h3><p class="target-outcome">${escapeText(n.done)}</p><h3>Wat er al is</h3><p>${escapeText(n.basis)}</p>${n.dependencies.length?`<h3>Afhankelijk van</h3><div class="dep-list">${n.dependencies.map(dep=>`<button data-index="${dep}" title="${escapeText(get(dep).title)}">${escapeText(dep)}</button>`).join('')}</div>`:''}${source}${exampleFor(n.parent)}<div class="private-note" ${canEdit()?'':'hidden'}><label for="action-note">Eigen notitie</label><textarea id="action-note" rows="2" placeholder="Voeg een afspraak of vindplaats toe">${escapeText(local.note)}</textarea><p class="saved-hint" id="saved-hint">Je notitie blijft privé in deze browser.</p></div></div>`;details.scrollTop=0;
+ details.innerHTML=`<div class="detail-top"><div>${icon(get(n.g).icon)}<span>${escapeText(get(n.g).title)}</span></div><button id="detail-close" class="icon-only" aria-label="Actiedetails sluiten" title="Sluiten (Esc)">${icon('close')}</button></div><div class="detail-body"><button class="detail-back" type="button" data-index="${n.parent}">${escapeText(get(n.parent).title)}</button><div class="action-code" style="margin-top:16px">${escapeText(codeOf(n)||'Actie')}</div><h2 id="detail-title" tabindex="-1">${escapeText(n.title)}</h2>${n.summary && n.summary!==n.done?'<p class="point-summary">'+escapeText(n.summary)+'</p>':''}<button class="detail-progress" id="detail-progress" data-progress="${n.id}"><span>Voortgang <b>${escapeText(statusFor(n.id))}</b></span>${percentMark(n.id)}${lineMeter(percentOf(n.id))}</button>${n.owner||n.phase?`<div class="facts">${n.owner?`<div><b>Voorgestelde trekker</b><span>${escapeText(n.owner)}</span></div>`:''}${n.phase?`<div><b>Volgorde</b><span>${escapeText(n.phase)}</span></div>`:''}</div>`:''}${n.done?`<h3>Klaar wanneer</h3><p class="target-outcome">${escapeText(n.done)}</p>`:''}${n.basis?`<h3>Wat er al is</h3><p>${escapeText(n.basis)}</p>`:''}${n.dependencies.length?`<h3>Afhankelijk van</h3><div class="dep-list">${n.dependencies.map(dep=>`<button data-index="${dep}" title="${escapeText(get(dep).title)}">${escapeText(codeOf(get(dep))||get(dep).title)}</button>`).join('')}</div>`:''}${source}${exampleFor(n.parent)}<div class="private-note" ${isOwner()?'':'hidden'}><label for="action-note">Eigen notitie</label><textarea id="action-note" rows="2" placeholder="Voeg een afspraak of vindplaats toe">${escapeText(isOwner()?local.note:'')}</textarea><p class="saved-hint" id="saved-hint">Je notitie blijft privé in deze browser.</p></div></div>`;details.scrollTop=0;
 }
 function hideSide(){if(narrow.matches){$('#sidebar').classList.remove('mobile-open');$('#side-veil').hidden=true;$('#sidebar-toggle').setAttribute('aria-expanded','false');}}
 function closeMenus(){for(const [trigger,panel] of [['files-button','files-menu'],['branches-button','branches-menu']]){document.getElementById(trigger).setAttribute('aria-expanded','false');document.getElementById(panel).hidden=true;}}
 function bindMenu(trigger,panel){const bt=document.getElementById(trigger),menu=document.getElementById(panel);bt.addEventListener('click',()=>{const was=!menu.hidden;closeMenus();menu.hidden=was;bt.setAttribute('aria-expanded',String(!was));if(!was&&keyboard)menu.querySelector('button,a')?.focus();});}
 function setHash(id,mode='push'){const h=id===rootId?'':'#'+encodeURIComponent(id);if(mode!=='none'&&location.hash!==h){history[mode==='replace'?'replaceState':'pushState'](null,'',location.pathname+location.search+h);}}
 function focusAfterNav(id){if(!keyboard)return;requestAnimationFrame(()=>{if(drawerId)$('#detail-title')?.focus({preventScroll:true});else nodeLayer.querySelector(`[data-open="${CSS.escape(id)}"]`)?.focus({preventScroll:true});});}
-function navigate(id,{historyMode='push',animate=true,reset=false}={}){if(!nodes.has(id))id=rootId;const n=get(id);closeMenus();hideSide();hideTip();stopMotion();if(reset)opened=defaults();for(const pid of ancestry(id)){const a=get(pid);if(canFold(a))opened.add(pid);}selected=id;drawerId=n.type==='action'?id:null;detailFor(drawerId);renderGraph();renderChrome();setHash(id,historyMode);focusNode(id,animate);focusAfterNav(id);announce(n.title);}
+function navigate(id,{historyMode='push',animate=true,reset=false}={}){if(!nodes.has(id))id=rootId;const n=get(id);closeMenus();hideSide();hideTip();stopMotion();if(reset)opened=defaults();for(const pid of ancestry(id)){const a=get(pid);if(canFold(a))opened.add(pid);}selected=id;drawerId=n.leaf?id:null;detailFor(drawerId);renderGraph();renderChrome();setHash(id,historyMode);focusNode(id,animate);focusAfterNav(id);announce(n.title);}
 function closeDetail(){if(drawerId){const id=get(drawerId).parent;navigate(id);}}
 function toggleNode(id){const n=get(id);if(!canFold(n))return;const anchor=diagram.points.get(id);const screen={x:camera.x+anchor.x*camera.k,y:camera.y+anchor.y*camera.k};const closing=opened.has(id);if(closing)opened.delete(id);else opened.add(id);if(closing&&selected!==id&&ancestry(selected).includes(id)){selected=id;drawerId=null;detailFor(null);setHash(id,'replace');}renderGraph();renderChrome();const now=diagram.points.get(id);moveTo({k:camera.k,x:screen.x-now.x*camera.k,y:screen.y-now.y*camera.k},false);if(keyboard)nodeLayer.querySelector(`[data-fold="${CSS.escape(id)}"]`)?.focus({preventScroll:true});announce(n.title+(closing?' ingeklapt':' uitgeklapt'));}
 function allBranches(expand){closeMenus();hideTip();drawerId=null;selected=rootId;detailFor(null);opened=expand?new Set([...nodes.values()].filter(canFold).map(n=>n.id)):new Set();renderGraph();renderChrome();setHash(rootId);fitAll();announce(expand?'Alle takken uitgeklapt':'Alle takken ingeklapt');}
@@ -96,6 +108,7 @@ window.addEventListener('popstate',()=>navigate(pickHash(),{historyMode:'none'})
 
 nodeLayer.addEventListener('click', event => {
   if (performance.now() < skipClick || space) { event.preventDefault(); return; }
+  const add=event.target.closest('[data-insert]');if(add){hideTip();insertAt(add.dataset.insert,add);return;}
   const fold = event.target.closest('[data-fold]');
   const open = event.target.closest('[data-open]');
   if (fold) toggleNode(fold.dataset.fold);
@@ -190,12 +203,12 @@ function savedFeedback(ok) {
   if (feedback) feedback.textContent=ok?'Opgeslagen in deze browser.':'Bewaard zolang dit tabblad open is. Browseropslag is hier niet beschikbaar.';
 }
 details.addEventListener('input', event => {
-  if (drawerId && event.target.id==='action-note') savedFeedback(writeLocal(drawerId,'note',event.target.value));
+  if (isOwner() && drawerId && event.target.id==='action-note') savedFeedback(writeLocal(drawerId,'note',event.target.value));
 });
 window.addEventListener('storage',event => {
   if (event.key && !event.key.startsWith('alphaplan.werkbord.v1.')) return;
   actionIds.forEach(loadAction);
-  if (drawerId) {
+  if (drawerId && isOwner() && $('#action-note')) {
     if (document.activeElement!==$('#action-note')) $('#action-note').value=modified.get(drawerId).note;
   }
 });
@@ -215,7 +228,7 @@ function listResults() {
     const style=styleOf(n);
     const path=ancestry(n.id).slice(1,-1).map(id=>get(id).title).join(' / ');
     const sub=n.type==='action'?[path,n.owner].filter(Boolean).join(' · '):[path,n.count+' acties'].filter(Boolean).join(' · ');
-    return '<button type="button" class="result" data-result="'+escapeText(n.id)+'"><span class="res-icon" style="color:'+style.ink+';background:'+style.pale+'">'+icon(n.icon)+'</span><span><strong>'+escapeText((n.type==='action'?n.id+' · ':'')+n.title)+'</strong><small>'+escapeText(sub)+'</small></span></button>';
+    return '<button type="button" class="result" data-result="'+escapeText(n.id)+'"><span class="res-icon" style="color:'+style.ink+';background:'+style.pale+'">'+icon(n.icon)+'</span><span><strong>'+escapeText(named(n))+'</strong><small>'+escapeText(sub)+'</small></span></button>';
   }).join('');
   resultList.scrollTop=0;highlightResult();
 }
@@ -346,7 +359,7 @@ window.addEventListener('blur',()=>{space=false;pointers.clear();pan=null;pinch=
 const editable=el=>el instanceof HTMLElement&&(el.isContentEditable||el.matches('input,textarea,select'));
 document.addEventListener('keydown', event=>{
   keyboard=true;
-  if (!$('#progress-dialog').open&&!$('#deel-dialog').open&&(event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='k') {event.preventDefault();openSearch();return;}
+  if (!document.querySelector('dialog[open]')&&(event.ctrlKey||event.metaKey) && event.key.toLowerCase()==='k') {event.preventDefault();openSearch();return;}
   if (document.querySelector('dialog[open]')) return;
   if (event.key==='Escape') {
     if (!$('#branches-menu').hidden || !$('#files-menu').hidden) closeMenus();
@@ -371,7 +384,7 @@ document.addEventListener('keydown', event=>{
 document.addEventListener('keyup',event=>{if(event.code==='Space')space=false;});
 
 introSteps();
-const initial=pickHash();
+const initial=pickHash();let awaitingInitial=!nodes.has(initial),selectedPath=[rootId],openedRights=false;
 navigate(nodes.has(initial)?initial:rootId,{historyMode:'none',animate:false});
 previousSize={w:stage.clientWidth,h:stage.clientHeight,small:small.matches};
 new ResizeObserver(()=>{
@@ -385,12 +398,25 @@ new ResizeObserver(()=>{
   }
 }).observe(stage);
 
+mountEditor(()=>selected,id=>navigate(id));
 mountProgress(()=>{
-  renderGraph();renderChrome();
-  if (drawerId) {
-    const field=$('#action-note'),active=field===document.activeElement;
+  introSteps();
+  const fallback=selectedPath.filter(id=>nodes.has(id)).at(-1)||rootId;
+  if(awaitingInitial && isReady()){
+    awaitingInitial=false;
+    navigate(nodes.has(pickHash())?pickHash():rootId,{historyMode:'replace',animate:false});
+  }else if(!nodes.has(selected)){
+    navigate(fallback,{historyMode:'replace',animate:false});
+  }else{
+    for(const id of ancestry(selected).slice(0,-1))opened.add(id);
+    drawerId=get(selected).leaf?selected:null;
+    const field=$('#action-note'),active=field&&field===document.activeElement;
     const start=field?.selectionStart,end=field?.selectionEnd,top=details.scrollTop;
-    detailFor(drawerId);details.scrollTop=top;
-    if(active){const next=$('#action-note');next.focus({preventScroll:true});next.setSelectionRange(start,end);}
+    detailFor(drawerId);renderGraph();renderChrome();details.scrollTop=top;
+    if(active && $('#action-note')){const next=$('#action-note');next.focus({preventScroll:true});next.setSelectionRange(start,end);}
   }
+  selectedPath=ancestry(selected);
+  if(searchDialog.open)listResults();
+  if(!openedRights&&isOwner()&&new URLSearchParams(location.search).has('deelrechten')){openedRights=true;$('#deel-knop').click();}
 },announce);
+window.addEventListener('werkbord-selectie',()=>{selectedPath=ancestry(selected);});

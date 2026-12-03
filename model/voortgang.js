@@ -1,26 +1,28 @@
-import { actionsOf, get, statuses } from './kaart.js';
+import { graphFor, statuses } from './kaart.js';
 
 const formatter = new Intl.NumberFormat('nl-NL',{ maximumFractionDigits:2 });
 
-export const emptyBoard = () => ({revision:0, actions:{}});
+export const emptyBoard = () => ({revision:0, actions:{},structure:{},sharedEditing:true});
 export const formatPercent = value => formatter.format(value)+'%';
 export const tone = value => value<=0?'open':value<50?'begonnen':value<100?'gevorderd':'gereed';
 
 export function actionProgress(board, id) {
   const own=board.actions[id];
   if (own) return own;
-  const n=get(id);
-  const estimated=n.g==='q';
-  return {percent:estimated?75:n.status==='Gereed'?100:0, status:n.status, version:0, estimated};
+  const n=graphFor(board.structure).nodes.get(id);
+  const estimated=['AUD-01','AUD-02','AUD-03'].includes(id);
+  return {percent:estimated?75:n?.status==='Gereed'?100:0, status:n?.status||'Open', version:0, estimated};
 }
 
 export function progressOf(board,id) {
-  const ids=actionsOf(id);
-  return ids.reduce((sum,key)=>sum+actionProgress(board,key).percent,0)/ids.length;
+  const ids=graphFor(board.structure).nodes.get(id)?.leaves||[];
+  return ids.length?ids.reduce((sum,key)=>sum+actionProgress(board,key).percent,0)/ids.length:0;
 }
 
 export function versionOf(board,id) {
-  return actionsOf(id).map(key=>actionProgress(board,key).version).join('.');
+  const ids=graphFor(board.structure).nodes.get(id)?.leaves||[];
+  if(ids.length===1 && ids[0]===id)return String(actionProgress(board,id).version);
+  return ids.map(key=>key+'@'+actionProgress(board,key).version).join('|');
 }
 
 // Largest remainders give an exact integer total while keeping the change proportional.
@@ -60,21 +62,21 @@ export function statusAt(percent,previous) {
 }
 
 export function planProgress(board,id,target,actionStatus=null) {
-  const n=get(id);
+  const n=graphFor(board.structure).nodes.get(id);
   if (!n || n.type==='root' || !Number.isInteger(target) || target<0 || target>100) throw Error('Ongeldig percentage of onderdeel.');
-  if (actionStatus!==null && (n.type!=='action'||!statuses.includes(actionStatus)||
+  if (actionStatus!==null && (!n.leaf||!statuses.includes(actionStatus)||
       ((actionStatus==='Gereed')!==(target===100)) || (actionStatus==='Open' && target!==0)))
     throw Error('Status en percentage komen niet overeen.');
-  const ids=actionsOf(id);
+  const ids=graphFor(board.structure).nodes.get(id)?.leaves||[];
   const original=ids.map(key=>actionProgress(board,key));
   const next=apportion(original.map(x=>x.percent),target);
   const changed={};
   ids.forEach((key,i)=>{
     const before=original[i],percent=next[i];
-    const explicitEstimate=Boolean(before.estimated && (n.type==='action'||target===progressOf(board,id)));
+    const explicitEstimate=Boolean(before.estimated && (n.leaf||target===progressOf(board,id)));
     if (percent===before.percent && (actionStatus===null||before.status===actionStatus) && !explicitEstimate) return;
     const status=actionStatus??statusAt(percent,before.status);
     changed[key]={percent,status,version:board.revision+1};
   });
-  return {changed,board:Object.keys(changed).length?{revision:board.revision+1,actions:{...board.actions,...changed}}:board};
+  return {changed,board:Object.keys(changed).length?{...board,revision:board.revision+1,actions:{...board.actions,...changed}}:board};
 }

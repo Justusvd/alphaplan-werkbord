@@ -1,4 +1,7 @@
 const shapes={
+ pencil:'<path d="m14 5 5 5M3 21l5-1 13-13a2 2 0 0 0-5-5L3 15z"/>',
+ listplus:'<path d="M3 6h12M3 12h8M3 18h6m8-6v8m-4-4h8"/>',
+ lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 1 1 8 0v3"/>',
  gauge:'<path d="M3 17a9 9 0 1 1 18 0"/><path d="m12 15 5-6M6 17h12"/><circle cx="12" cy="15" r="1"/>',
  share:'<path d="M10 13.5l4-4M7.5 10 5 12.5a3.9 3.9 0 0 0 5.5 5.5l3-3M10.5 9l3-3a4 4 0 0 1 5.6 5.6l-2.5 2.5"/>',
 
