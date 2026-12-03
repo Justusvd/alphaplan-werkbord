@@ -72,7 +72,7 @@ export const actionsOf=id=>get(id)?.leaves||[];
 export const defaults=()=>new Set(get('m')?['m']:[]);
 const sideFor=g=>['f','v','o'].includes(g)?-1:['m','a','q'].includes(g)?1:(groupIds.indexOf(g)%2===0?-1:1);
 const columnAt=depth=>depth<3?[0,303,603][depth]:917+(depth-3)*318;
-function nodeSize(n){switch(n.type){case 'root':return {w:222,h:163};case 'group':return {w:229,h:85};case 'branch':return {w:217,h:62};default:return {w:267,h:88};}}
+function nodeSize(n){switch(n.type){case 'root':return {w:222,h:163};case 'group':return {w:229,h:108};case 'branch':return {w:217,h:90};default:return {w:267,h:88};}}
 function visibleChildren(id,opened){return (id===rootId||opened.has(id))?get(id).children:[];}
 export function layout(opened,mobile=false){
   const points=new Map(),edges=[];

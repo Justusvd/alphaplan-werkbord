@@ -51,7 +51,14 @@ function paintNode(n,point){const el=document.createElement('div'),c=styleOf(n);
  const value=percentOf(n.id);
  if(n.type==='root')main.innerHTML=`<img class="root-logo" src="./assets/alphaplan.png" alt="Alphaplan" draggable="false"><span class="node-title">Werkagenda</span><span class="root-total">Totaal ${percentMark(n.id)}</span>${lineMeter(value)}`;
  else if(n.type==='action'){const st=statusFor(n.id);el.dataset.status=st;main.innerHTML=`<span class="action-meta"><b>${escapeText(codeOf(n)||'Actie')}</b><span class="action-stat">${escapeText(st)}</span>${percentMark(n.id)}</span><span class="node-title">${displayTitle(n.title)}</span>${lineMeter(value)}`;}
- else {const sub=(n.type==='group'&&(n.id==='m'||n.priority)?'Prioriteit '+priorityLabels[effectivePriority(priorityOverview(currentBoard()).graph,n.id)].toLowerCase()+' · ':'')+n.count+(n.count===1?' actie':' acties');main.innerHTML=`<span class="node-icon">${icon(n.icon)}</span><span class="node-copy"><span class="node-title">${displayTitle(n.title)}</span><span class="node-sub">${escapeText(sub)} <span class="sub-sep">·</span> ${percentMark(n.id)}</span></span>${lineMeter(value)}`;}
+ else {
+   const priority=n.type==='group'&&(n.id==='m'||n.priority)?priorityLabels[effectivePriority(priorityOverview(currentBoard()).graph,n.id)]:'';
+   const count=n.count+(n.count===1?' actie':' acties');
+   main.innerHTML=`<span class="node-icon">${icon(n.icon)}</span><span class="node-copy">
+     <span class="node-title">${displayTitle(n.title)}</span>
+     <span class="node-sub node-count" title="${escapeText(priority?'Prioriteit '+priority.toLowerCase()+' · '+count:count)}">${escapeText(priority?count+' · '+priority:count)}</span>
+     </span><span class="node-progress">${lineMeter(value)}${percentMark(n.id)}</span>`;
+ }
  el.append(main);
  if(canFold(n)){const bt=document.createElement('button');bt.type='button';bt.className='fold-node';bt.dataset.fold=n.id;bt.setAttribute('aria-expanded',String(opened.has(n.id)));bt.setAttribute('aria-label',n.title+(opened.has(n.id)?' inklappen':' uitklappen'));bt.title=bt.getAttribute('aria-label');bt.innerHTML=icon(canEdit()?(opened.has(n.id)?'down':'right'):(opened.has(n.id)?'minus':'plus'));el.append(bt);}
  if(canEdit()){
