@@ -1,7 +1,7 @@
 import {agenda} from './agenda.js';
 
 const styles={
- m:{ink:'#725406',edge:'#BF9117',pale:'#FFF3BD',icon:'forms'},
+ m:{ink:'#28586E',edge:'#648DA2',pale:'#E7F1F6',icon:'forms'},
  a:{ink:'#096164',edge:'#39948F',pale:'#E2F2EE',icon:'people'},
  q:{ink:'#94452E',edge:'#CC7B5F',pale:'#F8E7DF',icon:'checklist'},
  f:{ink:'#885337',edge:'#B88760',pale:'#F5EBDD',icon:'foundation'},
@@ -69,7 +69,7 @@ export const styleOf=n=>styles[n.g]||(n.type==='root'?{ink:'#154A4C',edge:'#6387
 export const canFold=n=>n.id!==rootId && n.children.length>0;
 export const ancestry=id=>{const out=[];let n=get(id);while(n){out.unshift(n.id);n=get(n.parent);}return out;};
 export const actionsOf=id=>get(id)?.leaves||[];
-export const defaults=()=>new Set(get('m')?['m']:[]);
+export const defaults=()=>new Set();
 const sideFor=g=>['f','v','o'].includes(g)?-1:['m','a','q'].includes(g)?1:(groupIds.indexOf(g)%2===0?-1:1);
 const columnAt=depth=>depth<3?[0,303,603][depth]:917+(depth-3)*318;
 function nodeSize(n){switch(n.type){case 'root':return {w:222,h:163};case 'group':return {w:229,h:108};case 'branch':return {w:217,h:90};default:return {w:267,h:88};}}
